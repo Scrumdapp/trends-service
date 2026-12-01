@@ -201,9 +201,7 @@ class PersonalTrendsService(
             var present = 0
             var sick = 0
             var late = 0
-            var verifiedLate = 0
             var absent = 0
-            var verifiedAbsent = 0
             var noData = 0
 
             sessions.entries
@@ -217,10 +215,10 @@ class PersonalTrendsService(
                     when (Presence.fromCode(userTimeline?.presence ?: -1)) {
                         Presence.ON_TIME, Presence.ONLINE -> present++
                         Presence.LATE -> late++
-                        Presence.VERIFIED_LATE -> verifiedLate++
+                        Presence.VERIFIED_LATE -> late++
                         Presence.SICK -> sick++
                         Presence.ABSENT -> absent++
-                        Presence.VERIFIED_ABSENT -> verifiedAbsent++
+                        Presence.VERIFIED_ABSENT -> absent++
                         else -> noData++
                     }
                 }
@@ -232,9 +230,7 @@ class PersonalTrendsService(
                     present = present,
                     sick = sick,
                     late = late,
-                    verifiedLate = verifiedLate,
                     absent = absent,
-                    verifiedAbsent = verifiedAbsent,
                     noData = noData
                 )
             )
