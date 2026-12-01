@@ -156,8 +156,9 @@ class PersonalTrendsService(
                     ) {
                         Presence.ON_TIME, Presence.ONLINE -> "present"
                         Presence.LATE, Presence.VERIFIED_LATE -> "late"
+                        Presence.ABSENT, Presence.VERIFIED_ABSENT -> "absent"
                         Presence.SICK -> "sick"
-                        else -> "absent"
+                        else -> "no_data"
                     }
 
                     PresenceDetail(
@@ -213,9 +214,11 @@ class PersonalTrendsService(
 
                     when (Presence.fromCode(userTimeline?.presence ?: -1)) {
                         Presence.ON_TIME, Presence.ONLINE -> present++
-                        Presence.LATE, Presence.VERIFIED_LATE -> late++
+                        Presence.LATE -> late++
+                        Presence.VERIFIED_LATE -> late++
                         Presence.SICK -> sick++
-                        Presence.ABSENT, Presence.VERIFIED_ABSENT -> absent++
+                        Presence.ABSENT -> absent++
+                        Presence.VERIFIED_ABSENT -> absent++
                         else -> noData++
                     }
                 }
