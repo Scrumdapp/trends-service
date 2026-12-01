@@ -155,9 +155,12 @@ class PersonalTrendsService(
                         Presence.fromCode(userTimeline?.presence ?: -1)
                     ) {
                         Presence.ON_TIME, Presence.ONLINE -> "present"
-                        Presence.LATE, Presence.VERIFIED_LATE -> "late"
+                        Presence.LATE -> "late"
+                        Presence.VERIFIED_LATE -> "verified_late"
                         Presence.SICK -> "sick"
-                        else -> "absent"
+                        Presence.VERIFIED_ABSENT -> "verified_absent"
+                        Presence.ABSENT -> "absent"
+                        else -> "no_data"
                     }
 
                     PresenceDetail(
@@ -200,7 +203,9 @@ class PersonalTrendsService(
             var present = 0
             var sick = 0
             var late = 0
+            var verifiedLate = 0
             var absent = 0
+            var verifiedAbsent = 0
             var noData = 0
 
             sessions.entries
@@ -213,9 +218,11 @@ class PersonalTrendsService(
 
                     when (Presence.fromCode(userTimeline?.presence ?: -1)) {
                         Presence.ON_TIME, Presence.ONLINE -> present++
-                        Presence.LATE, Presence.VERIFIED_LATE -> late++
+                        Presence.LATE -> late++
+                        Presence.VERIFIED_LATE -> verifiedLate++
                         Presence.SICK -> sick++
-                        Presence.ABSENT, Presence.VERIFIED_ABSENT -> absent++
+                        Presence.ABSENT -> absent++
+                        Presence.VERIFIED_ABSENT -> verifiedAbsent++
                         else -> noData++
                     }
                 }
@@ -227,7 +234,9 @@ class PersonalTrendsService(
                     present = present,
                     sick = sick,
                     late = late,
+                    verifiedLate = verifiedLate,
                     absent = absent,
+                    verifiedAbsent = verifiedAbsent,
                     noData = noData
                 )
             )

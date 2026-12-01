@@ -12,7 +12,9 @@ data class PresencePeriodPoint(
     val present: Int,
     val sick: Int,
     val late: Int,
+    val verifiedLate: Int,
     val absent: Int,
+    val verifiedAbsent: Int,
 
     @JsonProperty("no_data")
     val noData: Int
