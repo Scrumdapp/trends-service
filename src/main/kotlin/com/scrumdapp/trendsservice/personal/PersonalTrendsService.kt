@@ -244,4 +244,50 @@ class PersonalTrendsService(
             dataPoints = dataPoints
         )
     }
+
+    fun getExportCsv(userId: Long, groupId: Long, fromDate: LocalDate?, toDate: LocalDate?): String {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw BadRequestException(message = "fromDate cannot be after toDate")
+        }
+
+        val rows = timelineRepository.getPersonalCheckpointExports(
+            groupId = groupId,
+            userId = userId,
+            fromDate = fromDate,
+            toDate = toDate
+        )
+
+        return buildString {
+            appendLine("date,start_time,session_name,presence,stars,impediment,comment")
+            rows.forEach { row ->
+                val presence = Presence.fromCode(row.presence ?: -1)?.name ?: "NO_DATA"
+                appendLine(
+                    listOf(
+                        row.date.toString(),
+                        row.startTime.toString(),
+                        row.sessionName,
+                        presence,
+                        row.stars?.toString(),
+                        row.impediment,
+                        row.comment
+                    ).joinToString(",") { value -> value.toCsvCell() }
+                )
+            }
+        }
+    }
+
+    private fun String?.toCsvCell(): String {
+        val value = this.orEmpty()
+        val safeValue = if (value.trimStart().firstOrNull() in listOf('=', '+', '-', '@')) {
+            "'$value"
+        } else {
+            value
+        }
+        return "\"${safeValue.replace("\"", "\"\"")}\""
+    }
+
+    fun getExportPdf(userId: Long, groupId: Long, fromDate: LocalDate?, toDate: LocalDate?): String {
+        // Should pull all checkpoint data from the specified group. Date is optional, if unset, full history. Format it correctly into a PDF file and return it as a downloadable response.
+        return "Not implemented yet"
+    }
 }
