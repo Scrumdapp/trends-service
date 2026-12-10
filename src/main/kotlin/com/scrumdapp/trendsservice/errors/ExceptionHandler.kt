@@ -1,6 +1,5 @@
 package com.scrumdapp.trendsservice.errors
 
-import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpHeaders
@@ -11,7 +10,6 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
-import org.springframework.web.context.request.ServletWebRequest
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
@@ -21,19 +19,18 @@ class ExceptionHandler : ResponseEntityExceptionHandler() {
     private val log = LoggerFactory.getLogger(ExceptionHandler::class.java)
 
     @ExceptionHandler(ApiException::class)
-    fun handleApiException(e: ApiException, request: HttpServletRequest): ResponseEntity<Any> {
+    fun handleApiException(e: ApiException): ResponseEntity<Any> {
         if (e.error.status.is5xxServerError) log.error("Trends request failed", e)
-        return respond(e.error.response(e.errors), request)
+        return respond(e.error.response(e.errors))
     }
 
     @ExceptionHandler(AccessDeniedException::class)
-    fun handleAccessDenied(request: HttpServletRequest): ResponseEntity<Any> =
-        respond(ApiErrorCode.ACCESS_DENIED.response(), request)
+    fun handleAccessDenied(): ResponseEntity<Any> = respond(ApiErrorCode.ACCESS_DENIED.response())
 
     @ExceptionHandler(Exception::class)
-    fun handleUnexpectedException(e: Exception, request: HttpServletRequest): ResponseEntity<Any> {
+    fun handleUnexpectedException(e: Exception): ResponseEntity<Any> {
         log.error("Trends request failed", e)
-        return respond(ApiErrorCode.INTERNAL_ERROR.response(), request)
+        return respond(ApiErrorCode.INTERNAL_ERROR.response())
     }
 
     override fun handleMethodArgumentNotValid(
@@ -67,18 +64,17 @@ class ExceptionHandler : ResponseEntityExceptionHandler() {
         request: WebRequest,
     ): ResponseEntity<Any> {
         val response = body as? ApiExceptionResponse ?: frameworkError(statusCode).response(statusCode = statusCode.value())
-        return respond(response, (request as? ServletWebRequest)?.request, headers)
+        return respond(response, headers)
     }
 
     private fun respond(
         error: ApiExceptionResponse,
-        request: HttpServletRequest?,
         headers: HttpHeaders = HttpHeaders.EMPTY,
     ): ResponseEntity<Any> =
         ResponseEntity.status(error.status)
             .headers(headers)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(error.forRequest(request))
+            .body(error)
 
     private fun frameworkError(status: HttpStatusCode): ApiErrorCode = when (status.value()) {
         401 -> ApiErrorCode.AUTHENTICATION_REQUIRED

@@ -3,7 +3,6 @@ package com.scrumdapp.trendsservice.security
 import com.scrumdapp.passportplugin.filters.PassportAuthFilter
 import com.scrumdapp.passportplugin.filters.usePassport
 import com.scrumdapp.trendsservice.errors.ApiErrorCode
-import com.scrumdapp.trendsservice.errors.forRequest
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -32,11 +31,11 @@ class SecurityConfig(
             .usePassport(passportAuthFilter)
             .addFilterBefore(PassportErrorFilter(::writeError), PassportAuthFilter::class.java)
             .exceptionHandling {
-                it.authenticationEntryPoint { request, response, _ ->
-                    writeError(request, response, ApiErrorCode.AUTHENTICATION_REQUIRED)
+                it.authenticationEntryPoint { _, response, _ ->
+                    writeError(response, ApiErrorCode.AUTHENTICATION_REQUIRED)
                 }
-                it.accessDeniedHandler { request, response, _ ->
-                    writeError(request, response, ApiErrorCode.ACCESS_DENIED)
+                it.accessDeniedHandler { _, response, _ ->
+                    writeError(response, ApiErrorCode.ACCESS_DENIED)
                 }
             }
             .authorizeHttpRequests { it
@@ -47,17 +46,17 @@ class SecurityConfig(
         return http.build()
     }
 
-    private fun writeError(request: HttpServletRequest, response: HttpServletResponse, error: ApiErrorCode) {
+    private fun writeError(response: HttpServletResponse, error: ApiErrorCode) {
         response.status = error.status.value()
         response.contentType = MediaType.APPLICATION_JSON_VALUE
         if (error.status == HttpStatus.UNAUTHORIZED) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
         }
-        objectMapper.writeValue(response.outputStream, error.response().forRequest(request))
+        objectMapper.writeValue(response.outputStream, error.response())
     }
 
     private class PassportErrorFilter(
-        private val writeError: (HttpServletRequest, HttpServletResponse, ApiErrorCode) -> Unit,
+        private val writeError: (HttpServletResponse, ApiErrorCode) -> Unit,
     ) : OncePerRequestFilter() {
         override fun doFilterInternal(
             request: HttpServletRequest,
@@ -65,7 +64,7 @@ class SecurityConfig(
             filterChain: FilterChain,
         ) {
             if (request.getHeader(HttpHeaders.AUTHORIZATION) == "Bearer") {
-                writeError(request, response, ApiErrorCode.INVALID_TOKEN)
+                writeError(response, ApiErrorCode.INVALID_TOKEN)
                 return
             }
             try {
@@ -73,7 +72,7 @@ class SecurityConfig(
             } catch (e: RuntimeException) {
                 // The Passport plugin wraps JWT decoding failures in a RuntimeException.
                 if (response.isCommitted || (e !is JwtException && e.cause !is JwtException)) throw e
-                writeError(request, response, ApiErrorCode.INVALID_TOKEN)
+                writeError(response, ApiErrorCode.INVALID_TOKEN)
             }
         }
     }

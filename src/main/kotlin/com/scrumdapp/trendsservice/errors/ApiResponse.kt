@@ -1,10 +1,7 @@
 package com.scrumdapp.trendsservice.errors
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
-import org.springframework.http.server.PathContainer
-import org.springframework.web.util.pattern.PathPatternParser
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ApiExceptionResponse(
@@ -14,21 +11,6 @@ data class ApiExceptionResponse(
     val descriptionTranslationKey: String,
     val errors: List<ApiFieldError>? = null,
 )
-
-data class ExportErrorResponse(val status: Int, val code: String, val translationKey: String)
-
-private val exportPath = PathPatternParser.defaultInstance.parse(
-    "/groups/{groupId}/trends/users/{userId}/export/{format:csv|pdf|dates}"
-)
-
-internal fun ApiExceptionResponse.forRequest(request: HttpServletRequest?): Any {
-    if (request == null) return this
-
-    val path = PathContainer.parsePath(request.requestURI.removePrefix(request.contextPath))
-    if (!exportPath.matches(path)) return this
-
-    return ExportErrorResponse(status, code, errors?.firstOrNull()?.translationKey ?: descriptionTranslationKey)
-}
 
 data class ApiFieldError(val field: String, val translationKey: String) {
     companion object {

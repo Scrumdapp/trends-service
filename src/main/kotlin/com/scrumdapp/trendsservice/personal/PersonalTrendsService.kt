@@ -257,7 +257,8 @@ class PersonalTrendsService(
         )
     }
 
-    fun getExportCsv(userId: Long, groupId: Long, fromDate: LocalDate?, toDate: LocalDate?): String {
+    fun getExportCsv(jwt: Jwt, userId: Long, groupId: Long, fromDate: LocalDate?, toDate: LocalDate?): String {
+        getExportUser(jwt, groupId, userId)
         val rows = getCheckpointExportRows(groupId, userId, fromDate, toDate, LocalDate.now(exportZone))
 
         return buildString {

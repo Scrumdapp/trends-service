@@ -105,9 +105,10 @@ class PersonalTrendsController (
         @PathVariable("userId") userIdStr: String,
         @ModelAttribute range: CheckpointExportRange,
         @Passport passport: PassportContent,
+        @AuthenticationPrincipal jwt: Jwt,
     ): ResponseEntity<ByteArray> {
         val userId = resolvePersonalTrendsUserId(userIdStr, passport)
-        val csv = personalTrendsService.getExportCsv(userId, groupId, range.fromDate, range.toDate)
+        val csv = personalTrendsService.getExportCsv(jwt, userId, groupId, range.fromDate, range.toDate)
         return download("scrumdapp-export.csv", MediaType("text", "csv", Charsets.UTF_8), csv.toByteArray(Charsets.UTF_8))
     }
 
