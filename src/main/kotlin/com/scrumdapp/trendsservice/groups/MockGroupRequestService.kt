@@ -2,13 +2,14 @@ package com.scrumdapp.trendsservice.groups
 
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Primary
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.stereotype.Service
+import org.springframework.context.annotation.Profile
 
 @Service
 @Primary
+@Profile("dev & !prod")
 @ConditionalOnBooleanProperty(name=["USE_MOCK_SERVICE"], havingValue = true)
 class MockGroupRequestService : GroupService {
     private val Logger = LoggerFactory.getLogger(MockGroupRequestService::class.java)

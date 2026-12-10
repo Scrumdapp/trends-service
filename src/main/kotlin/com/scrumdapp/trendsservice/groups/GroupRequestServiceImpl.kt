@@ -3,7 +3,6 @@ package com.scrumdapp.trendsservice.groups
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.scrumdapp.trendsservice.errors.BadRequestException
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -13,6 +12,7 @@ import org.springframework.web.client.RestClient.builder
 import org.springframework.web.client.toEntity
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.ObjectMapper
+import org.springframework.context.annotation.Conditional
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class GroupUserResponse(
@@ -24,6 +24,7 @@ data class GroupUserResponse(
 )
 
 @Service
+@Conditional(RealGroupServiceCondition::class)
 class GroupRequestServiceImpl (
     @Value($$"${GROUP_SERVICE_URL}") private val baseUrl: String,
     @Value($$"${GROUP_FETCH_ENDPOINT}") private val fetchEndpoint: String = "/groups/{groupId}/users",
