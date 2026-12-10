@@ -1,7 +1,13 @@
 package com.scrumdapp.trendsservice.personal
 
+import com.scrumdapp.trendsservice.errors.ApiFieldError
 import com.scrumdapp.trendsservice.errors.BadRequestException
+import com.scrumdapp.trendsservice.errors.UserNotFoundException
+import com.scrumdapp.trendsservice.errors.ValidationFailedException
+import com.scrumdapp.trendsservice.groups.GroupService
 import com.scrumdapp.trendsservice.personal.dto.MonthlyPresenceSummary
+import com.scrumdapp.trendsservice.personal.dto.PersonalTrendsCsvRow
+import com.scrumdapp.trendsservice.personal.dto.PersonalTrendsExportDates
 import com.scrumdapp.trendsservice.personal.dto.PersonalTrendsSummary
 import com.scrumdapp.trendsservice.personal.dto.PresenceDay
 import com.scrumdapp.trendsservice.personal.dto.PresenceDetail
@@ -13,16 +19,22 @@ import com.scrumdapp.trendsservice.personal.dto.StarsTrendPoint
 import com.scrumdapp.trendsservice.personal.dto.StarsTrendSummary
 import com.scrumdapp.trendsservice.presencetimeline.PresenceTimelineRepository
 import com.scrumdapp.trendsservice.presencetimeline.dto.Presence
+import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.stereotype.Service
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 
 @Service
 class PersonalTrendsService(
     private val timelineRepository: PresenceTimelineRepository,
+    private val groupService: GroupService,
 ) {
+    private val exportZone = ZoneId.of("Europe/Amsterdam")
 
     fun getSummary(groupId: Long, userId: Long): PersonalTrendsSummary {
         val today = LocalDate.now()
@@ -246,16 +258,7 @@ class PersonalTrendsService(
     }
 
     fun getExportCsv(userId: Long, groupId: Long, fromDate: LocalDate?, toDate: LocalDate?): String {
-        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
-            throw BadRequestException(message = "fromDate cannot be after toDate")
-        }
-
-        val rows = timelineRepository.getPersonalCheckpointExports(
-            groupId = groupId,
-            userId = userId,
-            fromDate = fromDate,
-            toDate = toDate
-        )
+        val rows = getCheckpointExportRows(groupId, userId, fromDate, toDate, LocalDate.now(exportZone))
 
         return buildString {
             appendLine("date,start_time,session_name,presence,stars,impediment,comment")
@@ -278,7 +281,9 @@ class PersonalTrendsService(
 
     private fun String?.toCsvCell(): String {
         val value = this.orEmpty()
-        val safeValue = if (value.trimStart().firstOrNull() in listOf('=', '+', '-', '@')) {
+        val startsWithControl = value.firstOrNull() in csvControlPrefixes
+        val startsWithFormula = value.trimStart().firstOrNull() in csvFormulaPrefixes
+        val safeValue = if (startsWithControl || startsWithFormula) {
             "'$value"
         } else {
             value
@@ -286,8 +291,61 @@ class PersonalTrendsService(
         return "\"${safeValue.replace("\"", "\"\"")}\""
     }
 
-    fun getExportPdf(userId: Long, groupId: Long, fromDate: LocalDate?, toDate: LocalDate?): String {
-        // Should pull all checkpoint data from the specified group. Date is optional, if unset, full history. Format it correctly into a PDF file and return it as a downloadable response.
-        return "Not implemented yet"
+    fun getExportPdf(
+        jwt: Jwt,
+        userId: Long,
+        groupId: Long,
+        fromDate: LocalDate?,
+        toDate: LocalDate?,
+        locale: Locale,
+    ): ByteArray {
+        val user = getExportUser(jwt, groupId, userId)
+        val userName = "${user.first_name} ${user.last_name}".trim()
+        val exportedAt = ZonedDateTime.now(exportZone)
+        val checkpoints = getCheckpointExportRows(groupId, userId, fromDate, toDate, exportedAt.toLocalDate())
+            .map { AttendanceCheckpoint(it.date, it.sessionName, it.presence) }
+
+        return AttendancePdfReport(fromDate, toDate, locale, checkpoints).toPdf(userName, exportedAt)
+    }
+
+    fun getExportDates(jwt: Jwt, userId: Long, groupId: Long): PersonalTrendsExportDates {
+        getExportUser(jwt, groupId, userId)
+        val startingDate = timelineRepository.getFirstPersonalCheckpointDate(groupId, userId, LocalDate.now(exportZone))
+        return PersonalTrendsExportDates(startingDate)
+    }
+
+    private fun getCheckpointExportRows(
+        groupId: Long,
+        userId: Long,
+        fromDate: LocalDate?,
+        toDate: LocalDate?,
+        today: LocalDate,
+    ): List<PersonalTrendsCsvRow> {
+        if (fromDate != null || toDate != null) {
+            val firstCheckpointDate = timelineRepository.getFirstPersonalCheckpointDate(groupId, userId, today)
+            val errors = buildList {
+                for ((field, date) in listOf("fromDate" to fromDate, "toDate" to toDate)) {
+                    if (date == null) continue
+                    if (date > today || (firstCheckpointDate != null && date < firstCheckpointDate)) {
+                        add(ApiFieldError.invalid(field))
+                    }
+                }
+                if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+                    add(ApiFieldError("toDate", "errors.validation.trends.toDate.beforeFromDate"))
+                }
+            }
+            if (errors.isNotEmpty()) throw ValidationFailedException(errors)
+        }
+
+        return timelineRepository.getPersonalCheckpointExports(groupId, userId, fromDate, toDate ?: today)
+    }
+
+    private fun getExportUser(jwt: Jwt, groupId: Long, userId: Long) =
+        groupService.getGroupUsers(jwt, groupId).firstOrNull { it.user_id == userId }
+            ?: throw UserNotFoundException(message = "User not found in group")
+
+    private companion object {
+        val csvControlPrefixes = setOf('\t', '\r', '\n')
+        val csvFormulaPrefixes = setOf('=', '+', '-', '@', '＝', '＋', '－', '＠')
     }
 }
