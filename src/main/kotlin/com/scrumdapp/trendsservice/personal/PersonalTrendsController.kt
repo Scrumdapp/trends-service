@@ -145,6 +145,22 @@ class PersonalTrendsController (
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(dates)
     }
 
+    @IsInGroup
+    @GetMapping(
+        path = ["/export/csv", "/export/pdf", "/export/dates"],
+        headers = ["X-Scrumdapp-Check-Export-Access=true"]
+    )
+    fun checkExportAccess(
+        @PathVariable groupId: Long,
+        @PathVariable("userId") userIdStr: String,
+        @Passport passport: PassportContent,
+        @AuthenticationPrincipal jwt: Jwt,
+    ): ResponseEntity<Void> {
+        val userId = resolvePersonalTrendsUserId(userIdStr, passport)
+        personalTrendsService.getExportUser(jwt, groupId, userId)
+        return ResponseEntity.noContent().build()
+    }
+
     private fun download(filename: String, contentType: MediaType, body: ByteArray): ResponseEntity<ByteArray> {
         val disposition = ContentDisposition.attachment().filename(filename).build()
         return ResponseEntity.ok()
