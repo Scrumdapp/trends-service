@@ -341,7 +341,7 @@ class PersonalTrendsService(
         return timelineRepository.getPersonalCheckpointExports(groupId, userId, fromDate, toDate ?: today)
     }
 
-    internal fun getExportUser(jwt: Jwt, groupId: Long, userId: Long) =
+    private fun getExportUser(jwt: Jwt, groupId: Long, userId: Long) =
         groupService.getGroupUsers(jwt, groupId).firstOrNull { it.user_id == userId }
             ?: throw UserNotFoundException(message = "User not found in group")
 

@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.Duration
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
@@ -36,6 +37,7 @@ import java.util.Locale
 class PersonalTrendsController (
     val personalTrendsService: PersonalTrendsService
 ) {
+    private val exportCacheControl = CacheControl.maxAge(Duration.ofMinutes(1)).cachePrivate().mustRevalidate()
 
     @IsInGroup
     @GetMapping("/summary")
@@ -142,33 +144,21 @@ class PersonalTrendsController (
     ): ResponseEntity<PersonalTrendsExportDates> {
         val userId = resolvePersonalTrendsUserId(userIdStr, passport)
         val dates = personalTrendsService.getExportDates(jwt, userId, groupId)
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(dates)
-    }
-
-    @IsInGroup
-    @GetMapping(
-        path = ["/export/csv", "/export/pdf", "/export/dates"],
-        headers = ["X-Scrumdapp-Check-Export-Access=true"]
-    )
-    fun checkExportAccess(
-        @PathVariable groupId: Long,
-        @PathVariable("userId") userIdStr: String,
-        @Passport passport: PassportContent,
-        @AuthenticationPrincipal jwt: Jwt,
-    ): ResponseEntity<Void> {
-        val userId = resolvePersonalTrendsUserId(userIdStr, passport)
-        personalTrendsService.getExportUser(jwt, groupId, userId)
-        return ResponseEntity.noContent().build()
+        return cacheableExport().body(dates)
     }
 
     private fun download(filename: String, contentType: MediaType, body: ByteArray): ResponseEntity<ByteArray> {
         val disposition = ContentDisposition.attachment().filename(filename).build()
-        return ResponseEntity.ok()
+        return cacheableExport()
             .contentType(contentType)
             .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-            .cacheControl(CacheControl.noStore())
             .body(body)
     }
+
+    private fun cacheableExport(): ResponseEntity.BodyBuilder =
+        ResponseEntity.ok()
+            .cacheControl(exportCacheControl)
+            .varyBy(HttpHeaders.COOKIE, HttpHeaders.AUTHORIZATION)
 
     private fun resolvePersonalTrendsUserId(userIdStr: String, passport: PassportContent): Long {
         val userId = if (userIdStr == "@me") {
