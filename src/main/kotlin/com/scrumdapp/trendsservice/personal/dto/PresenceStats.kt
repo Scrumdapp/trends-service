@@ -8,6 +8,10 @@ data class PresenceStats(
 
     val delayed: Int,
 
+    val absent: Int,
+
+    val sick: Int,
+
     @JsonProperty("no_data")
     val noData: Int
 )
