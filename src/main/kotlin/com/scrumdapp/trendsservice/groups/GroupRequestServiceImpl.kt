@@ -12,7 +12,6 @@ import org.springframework.web.client.RestClient.builder
 import org.springframework.web.client.toEntity
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.ObjectMapper
-import org.springframework.context.annotation.Conditional
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class GroupUserResponse(
@@ -24,10 +23,9 @@ data class GroupUserResponse(
 )
 
 @Service
-@Conditional(RealGroupServiceCondition::class)
 class GroupRequestServiceImpl (
-    @Value($$"${GROUP_SERVICE_URL}") private val baseUrl: String,
-    @Value($$"${GROUP_FETCH_ENDPOINT}") private val fetchEndpoint: String = "/groups/{groupId}/users",
+    @Value($$"${group.service.url}") private val baseUrl: String,
+    @Value($$"${group.service.fetch-endpoint}") private val fetchEndpoint: String,
     @Value($$"${spring.application.name}") private val appName: String
 ) : GroupService {
 

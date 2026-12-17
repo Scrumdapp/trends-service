@@ -1,4 +1,3 @@
-
 package com.scrumdapp.trendsservice.groups
 
 import org.junit.jupiter.api.Test
@@ -10,8 +9,8 @@ class GroupServiceProfileTest {
 
     private val contextRunner = ApplicationContextRunner()
         .withPropertyValues(
-            "GROUP_SERVICE_URL=http://localhost:3000",
-            "GROUP_FETCH_ENDPOINT=/groups/{groupId}/users",
+            "group.service.url=http://localhost:3002",
+            "group.service.fetch-endpoint=/groups/{groupId}/users",
             "spring.application.name=trends-service",
             "spring.profiles.default=prod"
         )
@@ -21,96 +20,71 @@ class GroupServiceProfileTest {
         )
 
     @Test
-    fun `dev profile with mock enabled uses mock service`() {
+    fun `dev profile uses real service`() {
         contextRunner
             .withInitializer {
                 it.environment.setActiveProfiles("dev")
             }
-            .withPropertyValues("USE_MOCK_SERVICE=true")
             .run { context ->
-                val services = context.getBeansOfType(
-                    GroupService::class.java
-                )
-
-                assertEquals(1, services.size)
+                assertEquals(1, context.getBeansOfType(GroupService::class.java).size)
                 assertTrue(
-                    services.values.first() is MockGroupRequestService
+                    context.getBean(GroupService::class.java) is GroupRequestServiceImpl
                 )
             }
     }
 
     @Test
-    fun `dev profile with mock disabled uses real service`() {
+    fun `dev and requestmock profiles use mock service`() {
         contextRunner
             .withInitializer {
-                it.environment.setActiveProfiles("dev")
+                it.environment.setActiveProfiles("dev", "requestmock")
             }
-            .withPropertyValues("USE_MOCK_SERVICE=false")
             .run { context ->
-                val services = context.getBeansOfType(
-                    GroupService::class.java
-                )
-
-                assertEquals(1, services.size)
+                assertEquals(2, context.getBeansOfType(GroupService::class.java).size)
                 assertTrue(
-                    services.values.first() is GroupRequestServiceImpl
+                    context.getBean(GroupService::class.java) is MockGroupRequestService
                 )
             }
     }
 
     @Test
-    fun `prod profile with mock enabled uses real service`() {
+    fun `prod profile uses real service`() {
         contextRunner
             .withInitializer {
                 it.environment.setActiveProfiles("prod")
             }
-            .withPropertyValues("USE_MOCK_SERVICE=true")
             .run { context ->
-                val services = context.getBeansOfType(
-                    GroupService::class.java
-                )
-
-                assertEquals(1, services.size)
+                assertEquals(1, context.getBeansOfType(GroupService::class.java).size)
                 assertTrue(
-                    services.values.first() is GroupRequestServiceImpl
+                    context.getBean(GroupService::class.java) is GroupRequestServiceImpl
                 )
             }
     }
 
     @Test
-    fun `prod profile with mock disabled uses real service`() {
+    fun `prod and requestmock profiles use real service`() {
         contextRunner
             .withInitializer {
-                it.environment.setActiveProfiles("prod")
+                it.environment.setActiveProfiles("prod", "requestmock")
             }
-            .withPropertyValues("USE_MOCK_SERVICE=false")
             .run { context ->
-                val services = context.getBeansOfType(
-                    GroupService::class.java
-                )
-
-                assertEquals(1, services.size)
+                assertEquals(1, context.getBeansOfType(GroupService::class.java).size)
                 assertTrue(
-                    services.values.first() is GroupRequestServiceImpl
+                    context.getBean(GroupService::class.java) is GroupRequestServiceImpl
                 )
             }
     }
 
     @Test
-    fun `dev and prod profiles together use real service`() {
+    fun `dev prod and requestmock profiles use real service`() {
         contextRunner
             .withInitializer {
-                it.environment.setActiveProfiles("dev", "prod")
+                it.environment.setActiveProfiles("dev", "prod", "requestmock")
             }
-            .withPropertyValues("USE_MOCK_SERVICE=true")
             .run { context ->
-                val services = context.getBeansOfType(
-                    GroupService::class.java
-                )
-
-                assertEquals(1, services.size)
+                assertEquals(1, context.getBeansOfType(GroupService::class.java).size)
                 assertTrue(
-                    services.values.first() is GroupRequestServiceImpl
+                    context.getBean(GroupService::class.java) is GroupRequestServiceImpl
                 )
             }
     }
@@ -122,17 +96,27 @@ class GroupServiceProfileTest {
                 it.environment.setActiveProfiles()
             }
             .run { context ->
-                val services = context.getBeansOfType(
-                    GroupService::class.java
-                )
-
                 assertEquals(
                     listOf("prod"),
                     context.environment.defaultProfiles.toList()
                 )
-                assertEquals(1, services.size)
+                assertEquals(1, context.getBeansOfType(GroupService::class.java).size)
                 assertTrue(
-                    services.values.first() is GroupRequestServiceImpl
+                    context.getBean(GroupService::class.java) is GroupRequestServiceImpl
+                )
+            }
+    }
+
+    @Test
+    fun `requestmock without dev uses real service`() {
+        contextRunner
+            .withInitializer {
+                it.environment.setActiveProfiles("requestmock")
+            }
+            .run { context ->
+                assertEquals(1, context.getBeansOfType(GroupService::class.java).size)
+                assertTrue(
+                    context.getBean(GroupService::class.java) is GroupRequestServiceImpl
                 )
             }
     }
